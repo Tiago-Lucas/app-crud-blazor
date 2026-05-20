@@ -1,0 +1,116 @@
+@page "/produtos"
+@inject HttpClient Http
+
+<PageTitle>Produtos</PageTitle>
+
+<div class="container mt-4">
+    <h3>Cadastro de Produtos</h3>
+
+    <div class="card p-3 my-4 bg-light">
+        <h5>@(produtoForm.Id == 0 ? "Adicionar Novo Produto" : "Editar Produto")</h5>
+        <EditForm Model="@produtoForm" OnValidSubmit="Salvar">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label>Nome do Produto</label>
+                    <InputText @bind-Value="produtoForm.Nome" class="form-control" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label>Preço</label>
+                    <InputNumber @bind-Value="produtoForm.Preco" class="form-control" TValue="decimal" />
+                </div>
+                <div class="col-md-2 d-flex align-items-end mb-3">
+                    <button type="submit" class="btn btn-success w-100">Salvar</button>
+                </div>
+            </div>
+            @if (produtoForm.Id != 0)
+            {
+                <button type="button" class="btn btn-sm btn-secondary" @onclick="LimparForm">Cancelar Edição</button>
+            }
+        </EditForm>
+    </div>
+
+    @if (listaProdutos == null)
+    {
+        <p>Carregando...</p>
+    }
+    else
+    {
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nome</th>
+                    <th>Preço</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in listaProdutos)
+                {
+                    <tr>
+                        <td>@p.Id</td>
+                        <td>@p.Nome</td>
+                        <td>@p.Preco.ToString("C")</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning" @onclick="() => Editar(p)">Editar</button>
+                            <button class="btn btn-sm btn-danger ms-2" @onclick="() => Excluir(p.Id)">Excluir</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private List<ProdutoDto>? listaProdutos;
+    private ProdutoDto produtoForm = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AtualizarLista();
+    }
+
+    private async Task AtualizarLista()
+    {
+        listaProdutos = await Http.GetFromJsonAsync<List<ProdutoDto>>("api/produtos");
+    }
+
+    private async Task Salvar()
+    {
+        if (produtoForm.Id == 0)
+        {
+            await Http.PostAsJsonAsync("api/produtos", produtoForm);
+        }
+        else
+        {
+            await Http.PutAsJsonAsync($"api/produtos/{produtoForm.Id}", produtoForm);
+        }
+
+        LimparForm();
+        await AtualizarLista();
+    }
+
+    private void Editar(ProdutoDto p)
+    {
+        produtoForm = new ProdutoDto { Id = p.Id, Nome = p.Nome, Preco = p.Preco };
+    }
+
+    private async Task Excluir(int id)
+    {
+        await Http.DeleteAsync($"api/produtos/{id}");
+        await AtualizarLista();
+    }
+
+    private void LimparForm()
+    {
+        produtoForm = new ProdutoDto();
+    }
+
+    public class ProdutoDto
+    {
+        public int Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public decimal Preco { get; set; }
+    }
+}
